@@ -426,7 +426,7 @@ var WidgetMetadata = {
   title: 'drpy3 引擎原型（映匣源）',
   version: '0.3.0',
   requiredVersion: '0.0.1',
-  description: 'drpy3 原型：内嵌 4 条源（3 条验证可播 + 1 条 227 规则扫描里唯一通过的「人人影视」）；loadResource=搜索→详情→播放→页面嗅探→m3u8 实测验证',
+  description: 'drpy3 原型 v0.3.0：内嵌 3 条源（360zy、huyazy、227 条扫描里唯一通过的「人人影视」）；loadResource=搜索→详情→播放→页面嗅探→m3u8 实测验证',
   author: 'RiverFlowsInUUU',
   modules: [
     { id: 'loadResource', title: '资源（drpy3）', functionName: 'loadResource', type: 'stream', params: [] },
