@@ -2,8 +2,8 @@ import fs from 'node:fs';
 const bundle = fs.readFileSync('dist/bundle.js', 'utf8');
 const glue = fs.readFileSync('glue.js', 'utf8');
 const rules = [
-  { key: 'jszyapi-decl', title: 'jszyapi直连', code: fs.readFileSync('rules/rule-decl.js', 'utf8') },
-  { key: 'liangzi-199', title: '量子资源', code: fs.readFileSync('rules/rule-199-await.js', 'utf8') }
+  { key: '360zy-decl', title: '360zy直连', host: 'https://360zy.com', code: fs.readFileSync('rules/rule-decl.js', 'utf8') },
+  { key: 'huyazy-js', title: 'huyazy(js片段)', host: 'https://huyazy.com', code: fs.readFileSync('rules/rule-js.js', 'utf8') }
 ];
 // 官方静态校验要求：文件开头是 WidgetMetadata 字面量（可含注释）→ 把 meta 块提到最前面
 const metaStart = glue.indexOf('var WidgetMetadata');
