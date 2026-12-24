@@ -153,3 +153,9 @@ v0.3.0 内嵌的 3 条源：360zy直连、huyazy(js片段)、人人影视（360.
 - 两个模块源码都在 1 MiB（1,048,576 字符）以内；`validate.mjs` issues: []。
 - 本地 runner 实测（live）：chunk1 search「庆余年」→ 21 条 / 5.1 s（59 个请求）；chunk2 → 14 条 / 5.1 s；chunk1 loadResource → 候选 2 条都验不过（量子资源的 share/m3u8 死链）→ 0 条（不挑源，能不能播由验证环节决定）。
 - 入口同原型：`search` / `loadDetail` / `loadResource` / `probeEngine`。
+
+### v0.4.1 修「loadResource 一条线路都没有」
+
+- 原因：`resolve` 只取「片名匹配得分前 2 条规则」去详情/播放；前 2 条恰好是死源（360影视 / 量子资源）时，就一条线路都出不来。
+- 修：改为 **放宽到前 8 条匹配规则并发**（每规则取 3 条线路、最多 16 个候选并发验证），验证通过就收；同时把已知能用的规则**分散**到两个包里（包1 含 人人影视 / 360zy直连；包2 含 huyazy / 听书 等）。
+- 本地 runner live 实测（庆余年 ep1）：包1 → 2 条已验证线路（人人影视 道长在线 → play.modujx13.com…m3u8、360zy直连 → vod2.maowushi.com…m3u8）11.3 s；包2 → 2 条（huyazy hyyun / hym3u8）8.4 s。
