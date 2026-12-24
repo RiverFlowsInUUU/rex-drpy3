@@ -143,3 +143,13 @@ v0.3.0 内嵌的 3 条源：360zy直连、huyazy(js片段)、人人影视（360.
 - 其中**能被片名搜索命中的只有 360.js 和 322.js**（其余 3 条只能按分类浏览），所以池子里只放了这 2 条 + 2 条 CMS 直连规则。
 - 剩下的 12 条 verify_fail 中大多数要「嗅探/需要 Referer 或动态 key」或者候选本身是死的（例：199 量子资源 share 页 404）。
 - 结论：映匣这两份订阅（xinyi-box / gao）里的 drpy 规则已经大面积失效（≈97% 过不了全链路实测），**真能用的就这 5 条**。
+
+## 全量规则池 v0.4.0（2026-12-24 晚）— `all/rex-drpy3-all-1.js` + `all/rex-drpy3-all-2.js`
+
+- 把 **228 条映匣 drpy 规则**（227 条扫描集合 + 360.js）+ 360zy直连 + huyazy(js片段) = **230 条全量**装进模块，**不做前置筛断**（能不能播由搜索/验证环节现场决定）。
+- 规则文本 gzip+base64 内嵌，运行时用 drpy3 core-lite 里的 pako 解压；按官方 1 MiB 静态校验上限自动切成 2 个模块：
+  - `all/rex-drpy3-all-1.js` — 103 条 · 1,032,172 字节
+  - `all/rex-drpy3-all-2.js` — 127 条 · 1,030,732 字节
+- 两个模块源码都在 1 MiB（1,048,576 字符）以内；`validate.mjs` issues: []。
+- 本地 runner 实测（live）：chunk1 search「庆余年」→ 21 条 / 5.1 s（59 个请求）；chunk2 → 14 条 / 5.1 s；chunk1 loadResource → 候选 2 条都验不过（量子资源的 share/m3u8 死链）→ 0 条（不挑源，能不能播由验证环节决定）。
+- 入口同原型：`search` / `loadDetail` / `loadResource` / `probeEngine`。
