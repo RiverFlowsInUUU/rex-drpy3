@@ -159,3 +159,12 @@ v0.3.0 内嵌的 3 条源：360zy直连、huyazy(js片段)、人人影视（360.
 - 原因：`resolve` 只取「片名匹配得分前 2 条规则」去详情/播放；前 2 条恰好是死源（360影视 / 量子资源）时，就一条线路都出不来。
 - 修：改为 **放宽到前 8 条匹配规则并发**（每规则取 3 条线路、最多 16 个候选并发验证），验证通过就收；同时把已知能用的规则**分散**到两个包里（包1 含 人人影视 / 360zy直连；包2 含 huyazy / 听书 等）。
 - 本地 runner live 实测（庆余年 ep1）：包1 → 2 条已验证线路（人人影视 道长在线 → play.modujx13.com…m3u8、360zy直连 → vod2.maowushi.com…m3u8）11.3 s；包2 → 2 条（huyazy hyyun / hym3u8）8.4 s。
+
+### v0.4.2 修「搜索只剩 2 个源」（drpy3 片段作用域缺 drpy2 老全局）
+
+- 根因：drpy3 的 `js:` 片段作用域（`with(scope)`）没有 drpy2 的老全局名——`HOST`、`MY_CATE`、`cateObj`、`searchObj`、`rule_fetch_params`、`getItem/setItem/clearItem`、`RKEY`、`RULE_CK`、`buildUrl/buildQueryString`、`rule`。扫描时这些名字挂在 globalThis 上所以能出结果；模块里 103 条规则并发共用一个 runtime，不能用全局（会串台），于是 52 条规则直接报 `HOST is not defined`，只剩 2 条声明式源能搜。
+- 修法（改 drpy3 源码，重新 build）：`src/drpy3/rules/jsFragment.js` 的 scope 里按**每次调用**注入上述老名字（HOST=rule.host、MY_CATE=tid、cateObj={tid,pg}、searchObj={wd,quick,pg}、rule_fetch_params=fetch_params=ctx.fetchParams、getItem/setItem→ctx.store、RULE_CK='cookie'、buildUrl…）；`context.js` 加 `tid/quick` 字段、`lifecycle.js` 的 category 把 `tid` 传进 ctx。drpy3 自测 80/81 通过（唯一 fail 是 qjs-bundle 预构建的可选测试，与本次改动无关）。
+- 另外：`resolve` 的规则挑选从「前 8 条」改成「前 12 条 + 优先用上次产出过可播线路的规则」（记在 Widget.storage 的 `drpy_good_rules`）；`RULE_CK` 也补进 scope。
+- 本地 runner live 实测（庆余年 ep1）：包1 → 2 条已验证线路（人人影视·道长在线、360zy直连）9.6 s；包2 → 2 条（huyazy hyyun/hym3u8）10.2 s。
+- 本地再扫 228 条搜索（无 globalThis 注入，直接走修好的 scope）：**12 条能出搜索结果**（199 量子资源 18、360 人人影视 12、332/333 爱看机器人 10、390 8、261 4、273 3、270 1、398 1、315 1、188 1、322 1）。其余 139 条「静默 0」里：58 条本来就没配搜索（`搜索:''` / searchable:0）、46 条本机网络失败（fetch failed/超时）、12 条 404、5 条页面含关键词但选择器解析失败、13 条 200 但页面无关键词、5 条 200 但响应过小；另 77 条有报错（27 JSON 不合法、23 JSON 输入意外结束、8 超时等）。
+- 注意：本机 Windows 直连访问不到不少源站（DNS 超时 / Let's Encrypt YE1/YE2 中间证书在 Windows 不信任 / 个别站 WAF），软路由上 nslookup 也返回 198.18.x.x 假 IP —— 所以「本机能搜到多少」低于真机（真机走手机网络/代理）。上面的 12 条是本机能测出的下限，不是真机实际上限。
