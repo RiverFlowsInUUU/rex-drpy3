@@ -2,12 +2,12 @@
 
 2026-12-24 · 只读调研 + 本地实测产物 · 未接任何桥接服务器
 
-## 这个仓库有两个文件
+## 这仓库里有什么
 
 | 文件 | 用途 |
 |---|---|
 | `probe/rex-sandbox-probe.js` | **Rex 沙箱探针**（5.9 KB，纯探测）。确认 Rex 模块脚本环境能不能 eval / new Function / AsyncFunction、WebAssembly / TextEncoder，以及连续 HTTP 的时间预算 |
-| `proto/rex-drpy3.js` | **drpy3 原型模块**（817 KB，单文件）：内嵌 drpy3 引擎 + 2 条映匣源规则（1 条声明式 + 1 条 js: 片段 await 改写），对外提供 搜索 / 详情 / loadResource |
+| `proto/rex-drpy3.js` | **drpy3 原型模块 v0.2.0**（821 KB，单文件）：内嵌 drpy3 引擎 + 2 条映匣风格规则；`loadResource` 会 **搜索 → 详情 → 播放解析 → 页面嗅探 → m3u8 实测验证**，只返回能播的线路 |
 
 ## 怎么在 Rex 测试页跑
 
@@ -20,7 +20,7 @@
 
 ## 探针怎么判断「通过」
 
-选入口「沙箱探针」，看「请求与日志」里 `[probe] ...` 行（也可以看「返回数据」里的卡片，每条标题就是指标名）：
+选入口「沙箱探针」，看「请求与日志」里 `[probe] ...` 行：
 
 | 指标 | 期望 | 含义 |
 |---|---|---|
@@ -28,49 +28,64 @@
 | `js.newFunction` | `5` | new Function 可用（drpy3 装载 drpy2 规则靠它） |
 | `js.AsyncFunction` | `42` | async 函数构造器可用（drpy3 的 js: 片段靠它） |
 | `js.withStatement` | `7` | with 语句可用（drpy3 片段作用域） |
-| `js.WebAssembly` / `js.wasmModule` | `object` / `ok exports=0` | 原生 wasm（可选，加密源用得到） |
-| `env.TextEncoder` / `env.URL` / `env.setTimeout` | 可能 `undefined`（正常，原型里自带兜底） | 有没有 Web API |
-| `http.sequential` | 每行 `#n XXms 200 len=...` | 连续请求逐条耗时 |
-| `http.sequential.totalMs` | 记录总耗时 | 用来估「模块能跑多久」 |
+| `js.WebAssembly` / `js.wasmModule` | `object` / `ok exports=0` | 原生 wasm（可选） |
+| `env.TextEncoder` / `env.URL` / `env.setTimeout` | 可能 `undefined`（正常，原型自带兜底） | 有没有 Web API |
+| `http.sequential` / `http.sequential.totalMs` | 每行耗时 + 总耗时 | 连续请求耗时 / 模块时间预算参考 |
 | `http.concurrent.3` | 有耗时 + ok | 并发是否可行 |
 
-**go / no-go 只看前四项**：`js.eval`、`js.newFunction`、`js.AsyncFunction`、`js.withStatement` 只要有一项是 `ERR: ...`，drpy3 这条路线在当前 Rex 引擎上就跑不起来。
+**go / no-go 只看前四项**：有一项是 `ERR: ...` 这条路线在当前 Rex 引擎上就跑不起来。
+（官方静态校验脚本规定模块源码不能超过 1 MiB，原型 821 KB，在限内。）
 
-（另：官方静态校验脚本规定模块源码 **不能超过 1 MiB**，我们 817 KB，在限内但已接近。）
+## 原型 v0.2.0 怎么判断「通过」
 
-## 原型模块怎么判断「通过」
+入口有三个：
 
-测试页左栏会出现三个入口：
+1. **引擎自检（probeEngine，keyword=庆余年）**
+   - `engine.errors = []`；capabilities 里 req/pdfh/pdfa/pd/pdfl/joinUrl 都是 `host`
+   - `search.total` ≥ 10；`resolve.verified` ≥ 2
+2. **搜索（search，keyword=庆余年）** → 约 20 条卡片
+3. **资源（loadResource，seriesName=庆余年, type=tv, episode=1）** → 返回 2–3 条**已实测可播**的 m3u8，例如：
+   - `360zy直连 · 360zy` → `https://vod2.maowushi.com/20240516/zN7aNzzK/index.m3u8`
+   - `huyazy(js片段) · hym3u8` → `https://1080p.huyall.com/play/6dBlmVNa/index.m3u8`
+   - `huyazy(js片段) · hyyun` → `https://hd.kuktxu.com/play/6dBlmVNa/index.m3u8`
+   - 日志里每条候选都有 `[proto] verify ... : OK m3u8 #EXTM3U <字节数>`；**不是可播 m3u8 的候选会显示 ✗ 并被丢掉**
 
-1. **引擎自检（probeEngine，参数 keyword=庆余年）**
-   - 期望日志：`engine.errors = []`、`engine.capabilities` 里 req/pdfh/pdfa/pd/pdfl/joinUrl 都是 `host`、`search.total` ≥ 20、`resolve.resources` ≥ 2
-2. **搜索（search，keyword=庆余年）**
-   - 期望：「返回数据」≈ 24 条卡片（庆余年 第二季 / 第一季 特别版 …），来源标注 `jszyapi直连` / `量子资源`
-3. **资源（loadResource，进 App 时由 Rex 调用；参数 seriesName=庆余年, type=tv, episode=1）**
-   - 期望：≥ 2 条线路，例如 `jszyapi直连 · jsyun`、`jszyapi直连 · jsm3u8`、`量子资源 · liangzi`、`量子资源 · lzm3u8`
-   - 真机：在 Rex 里放一条能播的 m3u8 即算通过
+### 本地（官方 node runner）实测成绩（2026-12-24，v0.2.0）
 
-### 本地（官方 node runner）实测成绩（2026-12-24）
+`validate.mjs` → `issues: []`；`run-module.mjs --mode live`：
 
-用官方 skill 的 `validate.mjs` + `run-module.mjs --mode live` 跑的（这是 Node vm 上下文，**不等于真机 JSC**）：
+- search(庆余年) → 24 条，约 2.6 s
+- loadDetail(drpy:1:56849) → 庆余年 第二季，72 个 episodeItem（36 个带 m3u8 videoUrl）
+- loadResource(庆余年, episode=1) → **3 条已验证线路，约 6.4–8.6 s**（另用 curl 独立复验：3 条都 200 + `#EXTM3U`）
+- loadResource(三体, episode=1) → 3 条已验证线路，约 12.5 s
+- probeEngine → engine.errors=[] / search.total=19 / resolve.verified=3
 
-- `validate.mjs` → `issues: []`
-- search(庆余年) → 24 条，约 2.6 s（2 个请求）
-- loadDetail("drpy:0:56056") → 庆余年 第二季，72 个 episodeItem
-- loadResource(庆余年, episode=1) → 4 条线路（jszyapi 2 条 + 量子资源 2 条），约 4.8–9 s
+## v0.2.0 改了什么
+
+- **播放解析 + 验证**（`loadResource` 新流程）：
+  1. `search` → 片名匹配（前 2 条规则）
+  2. `detail(vod_id)` → 取目标分集的各条线路 URL → 逐条 `play(flag, url)`
+  3. 候选地址 → `resolvePlayable`：
+     - 直链（`.m3u8` / `.mp4`）→ 发 GET 实测：**HTTP 200 且正文含 `#EXTM3U`** 才算可播
+     - 非直链（播放页 / 分享页）→ GET 页面 → 挖 `player_aaaa`（苹果CMS 标准变量，支持 encrypt 0/1/2）→ 裸 `m3u8` URL 正则 → `"url":"...m3u8..."` → 逐条实测；还有 `<iframe src>` 就递归一层
+  4. 只把验证通过的地址返回；**验证失败的一律不返回**（日志里能看到 ✗）
+- **换了 2 条内嵌规则**（原来的 jszyapi / 量子资源 199 在本地网络已不可播，见下）：
+  - `rules/rule-decl.js`：`360zy.com`（苹果CMS）声明式 `json:` 一级/搜索 + 1 行通用二级片段 → 播放地址是**直链 m3u8**
+  - `rules/rule-js.js`：`huyazy.com`，一级/二级/搜索全是 `js:` 片段（`await request(input)`）→ 二级给出 2 条线路（一条 /play 页、一条直链）
+  - `rules/rule-199-await.js` 留在仓库作参考，但**不再内嵌**：量子资源 199 的播放地址是 `v.cdnlz28.com/share/...`（404）和 `v.cdnlz28.com/.../index.m3u8`（404）；jszyapi 的播放域名 `vv.jisuzyv.com` 从本地 TLS 直接断开（WAF 444）。这两个站点不可播，验证层会把它们全部过滤掉。
+- `loadDetail` 的 episodeItems：只有本身就是 m3u8/mp4 的线路才带 `videoUrl`，页面型线路不带给（交给 loadResource 解析）
 
 ## 原型里塞了什么 / 怎么做的
 
-- `src/` 是全部源码：`entry.mjs`（esbuild 入口）→ `build.mjs` 把 drpy3 的 `dist/drpy3.js`（含 peer 链 + core-lite 库包）打成 IIFE；`rex-htmlparser.js` 是 drpy3 的 jsoup 四件套，`cheerio.load` 换成 Rex 的 `Widget.html.load`；`assemble.mjs` 把 `glue.js` 拼到 bundle 后面并嵌 2 条规则。
-- `glue.js`：HostEnv = `req → Widget.http.request`（毫秒→秒、3–40 s 限幅、GET data 拼 query、POST body、重定向、错误不抛返 {content:'',headers:{error}}）、`pdfh/pdfa/pd/pdfl` → Rex 内置 cheerio、`joinUrl` 自实现（沙箱没有 URL 全局，缺它会拼错图片地址）、`store → Widget.storage`、`log → console`。
-- 全局补丁：`TextEncoder/TextDecoder/JSONPath/模板/muban` 从 drpy3 的 core-lite 库包挂到 globalThis（drpy3 宿主指南 §9 的要求）。
-- **无 syncReq**：drpy2 规则默认走 load2x 的「同步 HTTP 桥」，沙箱没有同步 HTTP → 在 glue 里把 `src.is2x` 置 false，让 js: 片段走异步 `request`；因此这类规则的片段必须改写为 `await request(...)`（见 `src/rules/rule-199-await.js`，就是把 `request(` 改成 `await request(`）。
-- 两条内嵌规则：`src/rules/rule-decl.js`（对 jszyapi 的 CMS 声明式 json: 一级/搜索 + 1 行通用二级片段）、`src/rules/rule-199-await.js`（映匣 yingxia-sources 里的「量子资源」规则，await 改写版）。
+- `src/` 全部源码：`entry.mjs`（esbuild 入口）→ `build.mjs` 把 drpy3 的 `dist/drpy3.js`（含 peer 链 + core-lite 库包）打成 IIFE；`rex-htmlparser.js` 是 drpy3 的 jsoup 四件套，`cheerio.load` 换成 Rex 的 `Widget.html.load`；`assemble.mjs` 把 `glue.js` 拼到 bundle 后面并嵌规则。
+- `glue.js`：HostEnv = `req → Widget.http.request`（毫秒→秒、3–40 s 限幅、GET data 拼 query、POST body、重定向、错误不抛返 {content:'',headers:{error}}）、`pdfh/pdfa/pd/pdfl` → Rex 内置 cheerio、`joinUrl` 自实现（沙箱没有 URL 全局）、`store → Widget.storage`、`log → console`。
+- 全局补丁：`TextEncoder/TextDecoder/JSONPath/模板/muban` 从 drpy3 的 core-lite 库包挂到 globalThis。
+- **无 syncReq**：drpy2 规则默认走 load2x 的「同步 HTTP 桥」→ 在 glue 里把 `src.is2x` 置 false，让 js: 片段走异步 `request`；因此这类规则片段必须写成 `await request(...)`。
 
-## 已知限制（写在前面）
+## 已知限制
 
-- **没有真机验证**：本机是 Windows，没有 Rex App；本地只过了官方 Node runner。真机 JSC 行为以探针为准。
-- 无本地代理/嗅探：需要 localProxy / sniff 的源在 Rex 里没有落点。
+- **没有真机验证**（本机 Windows 无 Rex App）；本地只过了官方 Node runner + curl 复验。真机以探针为准。
+- 无本地代理 / 嗅探：需要 localProxy / sniff 的源在 Rex 里没有落点。
 - 只覆盖 drpy（JS）规则；268 个 Python 源跑不了。
-- 时间：一次 loadResource = 搜索 + 详情 + 播放，实测 4.8–9 s；模块整体时限未公开，需要真机看。
-- drpy3 引擎按 hjdhnx/drpy3（MIT）2026-12-24 快照打包，升级引擎改 `src/build.mjs` 重新打包即可。
+- 时间：一次 loadResource ≈ 5–13 s（搜索 2 条规则 + detail + 验证）。
+- drpy3 引擎按 hjdhnx/drpy3（MIT）2026-12-24 快照打包；升级引擎改 `src/build.mjs` 重新打包。
