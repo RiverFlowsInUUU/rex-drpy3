@@ -1,6 +1,6 @@
 var rule = {
-    title: 'jszyapi直连(声明式)',
-    host: 'https://jszyapi.com',
+    title: '360zy直连(声明式)',
+    host: 'https://360zy.com',
     homeUrl: '/api.php/provide/vod?ac=detail',
     searchUrl: '/api.php/provide/vod?ac=detail&wd=**&pg=fypage',
     detailUrl: '/api.php/provide/vod?ac=detail&ids=fyid',
@@ -8,8 +8,8 @@ var rule = {
     play_parse: false,
     lazy: '',
     url: '/api.php/provide/vod?ac=detail&t=fyclass&pg=fypage',
-    class_name: '动作片&喜剧片&国产剧&纪录片',
-    class_url: '6&7&13&30',
+    class_name: '电影&连续剧&综艺&动漫',
+    class_url: '1&2&3&4',
     推荐: 'json:list;vod_name;vod_pic;vod_remarks;vod_id',
     一级: 'json:list;vod_name;vod_pic;vod_remarks;vod_id',
     二级: `js:
