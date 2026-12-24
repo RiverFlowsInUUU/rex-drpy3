@@ -107,3 +107,39 @@
 环境修复后（补全局后）报错从「HOST/MY_CATE/rule_fetch_params is not defined」转为「响应体不是合法 JSON / Unexpected token <」，说明失分主要来自源站本身失效，不是适配缺全局。
 
 v0.3.0 内嵌的 3 条源：360zy直连、huyazy(js片段)、人人影视（360.js await 版）= v0.2 的 2 条 + 这次扫描唯一通过的 1 条。
+
+
+---
+
+## 多源池（v0.3.0，2026-12-24 晚）— `pool/rex-drpy3-pool.js`
+
+- raw：`https://raw.githubusercontent.com/RiverFlowsInUUU/rex-drpy3/main/pool/rex-drpy3-pool.js`（833 KB，1 MiB 限内）
+- 引擎：和原型同一个 drpy3 bundle + 同一套 glue；**验证改成并行**（候选最多 8 个并发验证，验证超时 6 s），整体 8–9 s 出结果（之前串行 14–28 s）。
+- 内嵌 4 条实测可用的源：
+  | 源 | 类型 | 说明 |
+  |---|---|---|
+  | 360zy直连 | 苹果CMS 声明式 | 直链 m3u8 |
+  | huyazy(js片段) | 苹果CMS + js: 片段 | 二级给 /play 页 + 直链 m3u8 |
+  | 人人影视(360)（映匣规则 360.js，await 改写） | 模板型 drpy 规则 | 46 集，多线路 m3u8 |
+  | 听书·bookan（映匣规则 322.js） | drpy 规则 | 有声书 m4a |
+- 入口同原型：`search`（搜索）、`loadResource`（stream，搜索→详情→播放→并发验证）、`probeEngine`（自检）。
+- 本地实测（官方 node runner，live）：search 庆余年 11 条 / 2.4 s；search 三体 18 条 / 3.2 s；loadResource 庆余年 ep1 → **4 条已验证线路 / 8.3 s**（人人影视 极速②③④ + huyazy hyyun）。
+
+### 227 条映匣 drpy 规则批量实测结果（2026-12-24）
+
+做法：drpy3 引擎（async 宿主、无 syncReq）+ 自动把 `request(`/`fetch(`/`post(` 改成 `(await …)` + 每个候选地址实测 HTTP 200 且正文含 `#EXTM3U`（或 video/audio 直链）。
+口径：init → home（分类）→ category → search（庆余年/三体/斗罗大陆）→ detail → play → 实测验证。
+
+| 结果 | 条数 |
+|---|---|
+| **通过（拿到已实测可播地址）** | **5**（314/397 重复 → 去重 4）+ 360.js 单独补测通过 = **共 5 条不同的** |
+| verify_fail（拿到候选地址但实测不通过） | 12 |
+| no_eps / detail_fail / play_nourl / timeout / fatal | 5 / 7 / 1 / 9 / 1 |
+| no_items（首页有分类但分类无内容） | 82 |
+| empty（init 后啥也没拿到） | 79 |
+| err（解析报错：JSON 不合法、rule_fetch_params 未定义、片段语法错等） | 31 |
+
+- 通过明细：360.js 人人影视（影视，m3u8）；322.js 听书·bookan（听书，m4a）；314/397.js A8音乐（mp4，互重）；319.js 蜻蜓FM（mp3，直播电台）；329.js 黑猫（网易 flv）。
+- 其中**能被片名搜索命中的只有 360.js 和 322.js**（其余 3 条只能按分类浏览），所以池子里只放了这 2 条 + 2 条 CMS 直连规则。
+- 剩下的 12 条 verify_fail 中大多数要「嗅探/需要 Referer 或动态 key」或者候选本身是死的（例：199 量子资源 share 页 404）。
+- 结论：映匣这两份订阅（xinyi-box / gao）里的 drpy 规则已经大面积失效（≈97% 过不了全链路实测），**真能用的就这 5 条**。
