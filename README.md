@@ -168,3 +168,12 @@ v0.3.0 内嵌的 3 条源：360zy直连、huyazy(js片段)、人人影视（360.
 - 本地 runner live 实测（庆余年 ep1）：包1 → 2 条已验证线路（人人影视·道长在线、360zy直连）9.6 s；包2 → 2 条（huyazy hyyun/hym3u8）10.2 s。
 - 本地再扫 228 条搜索（无 globalThis 注入，直接走修好的 scope）：**12 条能出搜索结果**（199 量子资源 18、360 人人影视 12、332/333 爱看机器人 10、390 8、261 4、273 3、270 1、398 1、315 1、188 1、322 1）。其余 139 条「静默 0」里：58 条本来就没配搜索（`搜索:''` / searchable:0）、46 条本机网络失败（fetch failed/超时）、12 条 404、5 条页面含关键词但选择器解析失败、13 条 200 但页面无关键词、5 条 200 但响应过小；另 77 条有报错（27 JSON 不合法、23 JSON 输入意外结束、8 超时等）。
 - 注意：本机 Windows 直连访问不到不少源站（DNS 超时 / Let's Encrypt YE1/YE2 中间证书在 Windows 不信任 / 个别站 WAF），软路由上 nslookup 也返回 198.18.x.x 假 IP —— 所以「本机能搜到多少」低于真机（真机走手机网络/代理）。上面的 12 条是本机能测出的下限，不是真机实际上限。
+
+---
+
+## v1.0.0 单文件 lite 模块（2026-12-24 晚）— `lite/rex-drpy3-lite.js`
+
+- **单文件**（888 KB，1 MiB 内），**所有顶层名字加了 `__RDPY3_` / `rdp3` 前缀**（`__RDPY3_ENGINE`、`__RDPY3_RULES`、`__RDPY3_CTL`、`rdp3Search`、`rdp3ProbeEngine`；`loadResource` / `loadDetail` 是协议固定名，不能改）。
+- 只装**实测能搜到结果的 14 条源**：12 条 drpy 规则（量子资源、人人影视、爱看机器人、爱看机器人3、360影视×2、RRDY網、团长资源、DJ音乐×2、酷云77、博看听书）+ 360zy直连 + huyazy(js片段)。
+- 为什么之前 all-1 / all-2 只剩 huyazy：**两个模块脚本共享同一全局作用域**，顶层 `WidgetMetadata`、`__REX_RULES`、`__drpyCtl`、`search`、`loadDetail`、`loadResource`、`probeEngine` 全部同名 → 后加载的 all-2 覆盖 all-1。**旧的两个包已废弃，请从 Rex 里移除 all-1 / all-2（以及旧 proto），只留这一个 lite 文件。**
+- 本地 runner live 实测（庆余年）：`rdp3Search` → 30 条（量子资源 16、人人影视 8、360影视 4、huyazy 1、团长资源 1）；`loadResource`（ep1）→ **4 条已验证线路**（huyazy hyyun / hym3u8、人人影视 极速②③），11.7 s；`validate.mjs` issues: []。
