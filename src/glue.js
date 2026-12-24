@@ -138,7 +138,7 @@ var __drpyCtl = (function () {
   function makeHost() {
     return {
       engine: 'rex-module',
-      version: '0.2.0',
+      version: '0.3.0',
       req: rexReq,
       joinUrl: joinUrl,
       pdfh: function (html, parse, base) { return new REXDRPY3.jsoup(base || '').pdfh(html, parse, base || ''); },
@@ -424,9 +424,9 @@ var __drpyCtl = (function () {
 var WidgetMetadata = {
   id: 'rex.drpy3.proto',
   title: 'drpy3 引擎原型（映匣源）',
-  version: '0.2.0',
+  version: '0.3.0',
   requiredVersion: '0.0.1',
-  description: '把 drpy3 引擎塞进单个 Rex 模块的可行性原型：内嵌 3 条映匣风格规则；loadResource = 搜索→详情→播放→页面嗅探→m3u8 实测验证（只返回能播的）',
+  description: 'drpy3 原型：内嵌 4 条源（3 条验证可播 + 1 条 227 规则扫描里唯一通过的「人人影视」）；loadResource=搜索→详情→播放→页面嗅探→m3u8 实测验证',
   author: 'RiverFlowsInUUU',
   modules: [
     { id: 'loadResource', title: '资源（drpy3）', functionName: 'loadResource', type: 'stream', params: [] },
