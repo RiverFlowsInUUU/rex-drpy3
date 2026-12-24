@@ -106,4 +106,4 @@
 
 环境修复后（补全局后）报错从「HOST/MY_CATE/rule_fetch_params is not defined」转为「响应体不是合法 JSON / Unexpected token <」，说明失分主要来自源站本身失效，不是适配缺全局。
 
-v0.3.0 内嵌的 4 条源：360zy直连、huyazy(js片段)、人人影视（360.js await 版）。v0.2 的 2 条 + 这次扫描唯一通过的 1 条。
+v0.3.0 内嵌的 3 条源：360zy直连、huyazy(js片段)、人人影视（360.js await 版）= v0.2 的 2 条 + 这次扫描唯一通过的 1 条。
