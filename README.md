@@ -89,3 +89,21 @@
 - 只覆盖 drpy（JS）规则；268 个 Python 源跑不了。
 - 时间：一次 loadResource ≈ 5–13 s（搜索 2 条规则 + detail + 验证）。
 - drpy3 引擎按 hjdhnx/drpy3（MIT）2026-12-24 快照打包；升级引擎改 `src/build.mjs` 重新打包。
+
+## v0.3.0 — 227 条 drpy 规则批量实测（2026-12-24）
+
+用 drpy3 引擎 + await 改写 + resolvePlayable（页面嗅探 + #EXTM3U 实测）把 227 条映匣 drpy 规则逐条跑了一遍（init → 分类 → 搜索 → 详情 → 播放验证），另补了 drpy2 兼容全局（HOST / rule / rule_fetch_params / MY_CATE / cateObj / searchObj / getItem…）。
+
+结果：**227 条里死/失效 226 条，1 条通过（360.js「人人影视」 https://www.rttks.com）**。
+
+| 结果 | 条数 | 说明 |
+|---|---|---|
+| 通过（搜索有结果→详情→至少 1 条 #EXTM3U 验过） | 1 | 360.js 人人影视（muban 模板规则，已改写成 await 版内嵌） |
+| 到详情但播放验证失败（verify_fail） | 12 | 多为音频源（m4a/mp3，不是 m3u8）或播放页/链接已死 |
+| detail 失败 | 9 | 选择器/片段不兼容或页面改版 |
+| 无条目（home/cat 空或搜索空） | 160 | 多数站点已改版 / 返回 HTML / JSON 解析失败 |
+| 超时 / 其他 | 9+4+1 | |
+
+环境修复后（补全局后）报错从「HOST/MY_CATE/rule_fetch_params is not defined」转为「响应体不是合法 JSON / Unexpected token <」，说明失分主要来自源站本身失效，不是适配缺全局。
+
+v0.3.0 内嵌的 4 条源：360zy直连、huyazy(js片段)、人人影视（360.js await 版）。v0.2 的 2 条 + 这次扫描唯一通过的 1 条。
